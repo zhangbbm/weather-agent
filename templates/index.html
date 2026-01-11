@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>天气查询AI Agent</title>
+    <!-- 引入Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入Font Awesome图标 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        /* 自定义动画 */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .fade-in {
+            animation: fadeIn 0.5s ease-in-out;
+        }
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid #f3f3f3;
+            border-radius: 50%;
+            border-top: 3px solid #3b82f6;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-blue-50 to-indigo-100 min-h-screen flex flex-col items-center justify-center p-4">
+    <div class="w-full max-w-md bg-white rounded-xl shadow-lg p-6">
+        <div class="text-center mb-8">
+            <i class="fa-solid fa-cloud-sun text-5xl text-blue-500 mb-3"></i>
+            <h1 class="text-2xl font-bold text-gray-800">天气查询AI Agent</h1>
+            <p class="text-gray-500 mt-1">输入城市名称，获取实时天气</p>
+        </div>
+
+        <!-- 查询表单 -->
+        <div class="mb-6">
+            <div class="flex gap-2">
+                <input 
+                    type="text" 
+                    id="cityInput" 
+                    placeholder="请输入城市名称（如：北京）"
+                    class="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                >
+                <button 
+                    id="queryBtn"
+                    class="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-lg transition-colors"
+                >
+                    <i class="fa-solid fa-search mr-1"></i> 查询
+                </button>
+            </div>
+            <div id="loading" class="hidden mt-2 text-center">
+                <div class="loading mx-auto"></div>
+                <p class="text-sm text-gray-500 mt-1">正在查询天气...</p>
+            </div>
+            <div id="errorMsg" class="hidden mt-2 text-red-500 text-sm"></div>
+        </div>
+
+        <!-- 天气结果展示 -->
+        <div id="weatherResult" class="hidden fade-in">
+            <div class="border-t border-gray-200 pt-4">
+                <div class="text-center mb-3">
+                    <h2 class="text-xl font-semibold text-gray-800" id="cityName">-</h2>
+                    <p class="text-sm text-gray-500" id="reportTime">-</p>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3 mt-4">
+                    <div class="bg-blue-50 rounded-lg p-3 text-center">
+                        <i class="fa-solid fa-temperature-full text-blue-500 text-xl mb-1"></i>
+                        <p class="text-sm text-gray-600">温度</p>
+                        <p class="text-lg font-bold text-gray-800" id="temperature">-</p>
+                    </div>
+                    <div class="bg-blue-50 rounded-lg p-3 text-center">
+                        <i class="fa-solid fa-droplet text-blue-500 text-xl mb-1"></i>
+                        <p class="text-sm text-gray-600">湿度</p>
+                        <p class="text-lg font-bold text-gray-800" id="humidity">-</p>
+                    </div>
+                    <div class="bg-blue-50 rounded-lg p-3 text-center">
+                        <i class="fa-solid fa-wind text-blue-500 text-xl mb-1"></i>
+                        <p class="text-sm text-gray-600">风向/风力</p>
+                        <p class="text-lg font-bold text-gray-800" id="wind">-</p>
+                    </div>
+                    <div class="bg-blue-50 rounded-lg p-3 text-center">
+                        <i class="fa-solid fa-cloud text-blue-500 text-xl mb-1"></i>
+                        <p class="text-sm text-gray-600">天气</p>
+                        <p class="text-lg font-bold text-gray-800" id="weather">-</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <footer class="mt-8 text-gray-500 text-sm">
+        <p>© 2026 天气查询AI Agent | 数据来源：高德地图API</p>
+    </footer>
+
+    <script>
+        // 获取DOM元素
+        const cityInput = document.getElementById('cityInput');
+        const queryBtn = document.getElementById('queryBtn');
+        const loading = document.getElementById('loading');
+        const errorMsg = document.getElementById('errorMsg');
+        const weatherResult = document.getElementById('weatherResult');
+
+        // 天气结果元素
+        const cityName = document.getElementById('cityName');
+        const reportTime = document.getElementById('reportTime');
+        const temperature = document.getElementById('temperature');
+        const humidity = document.getElementById('humidity');
+        const wind = document.getElementById('wind');
+        const weather = document.getElementById('weather');
+
+        // 查询天气函数
+        async function queryWeather() {
+            // 清空之前的状态
+            errorMsg.classList.add('hidden');
+            weatherResult.classList.add('hidden');
+            
+            // 获取并验证输入
+            const city = cityInput.value.trim();
+            if (!city) {
+                showError('请输入有效的城市名称！');
+                return;
+            }
+
+            // 显示加载状态
+            loading.classList.remove('hidden');
+
+            try {
+                // 发送API请求
+                const response = await fetch('/api/weather', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ city: city })
+                });
+
+                const result = await response.json();
+                
+                // 隐藏加载状态
+                loading.classList.add('hidden');
+
+                if (result.success) {
+                    // 展示天气数据
+                    const data = result.data;
+                    cityName.textContent = data.city;
+                    reportTime.textContent = `更新时间：${data.report_time}`;
+                    temperature.textContent = `${data.temperature}℃`;
+                    humidity.textContent = `${data.humidity}%`;
+                    wind.textContent = `${data.wind_direction} ${data.wind_power}级`;
+                    weather.textContent = data.weather;
+                    
+                    // 显示结果区域
+                    weatherResult.classList.remove('hidden');
+                } else {
+                    // 显示错误信息
+                    showError(result.message);
+                }
+            } catch (err) {
+                // 隐藏加载状态
+                loading.classList.add('hidden');
+                showError('网络错误，请稍后重试！');
+                console.error('查询失败：', err);
+            }
+        }
+
+        // 显示错误信息
+        function showError(msg) {
+            errorMsg.textContent = msg;
+            errorMsg.classList.remove('hidden');
+        }
+
+        // 绑定事件
+        queryBtn.addEventListener('click', queryWeather);
+        cityInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                queryWeather();
+            }
+        });
+    </script>
+</body>
+</html>
